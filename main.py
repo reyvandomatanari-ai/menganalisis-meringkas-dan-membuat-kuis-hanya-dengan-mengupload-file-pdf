@@ -16,7 +16,11 @@ load_dotenv()
 app = FastAPI()
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
-api_key = os.getenv("GEMINIAPIKEY") or os.getenv("GEMINI_API_KEY")
+api_key = (
+    os.getenv("GEMINIAPIKEY")
+    or os.getenv("GEMINIIAPIKEY")
+    or os.getenv("GEMINI_API_KEY")
+)
 client = genai.Client(api_key=api_key) if api_key else None
 
 
@@ -28,7 +32,7 @@ class ExportRequest(BaseModel):
 
 
 def bersihkan_teks(teks: str) -> str:
-  return teks.encode("latin-1", "replace").decode("latin-1")
+  return str(teks).encode("latin-1", "replace").decode("latin-1")
 
 
 @app.get("/")
@@ -121,64 +125,104 @@ async def analyze_pdf(file: UploadFile = File(...), jumlah_soal: int = Form(5)):
 
 @app.post("/api/download-pdf")
 async def download_pdf(data: ExportRequest):
-  pdf = FPDF()
-  pdf.set_auto_page_break(auto=True, margin=15)
-  pdf.add_page()
-
-  if data.tipe == "ringkasan":
-    pdf.set_font("Helvetica", "B", 15)
-    pdf.multi_cell(
-        0, 8, bersihkan_teks(f"RINGKASAN MATERI: {data.judul}"), align="L"
-    )
-    pdf.ln(5)
-
-    pdf.set_font("Helvetica", "", 11)
-    for poin in data.ringkasan:
-      pdf.multi_cell(0, 6, bersihkan_teks(f"- {poin}"))
-      pdf.ln(3)
-    nama_file = "Ringkasan_DocuMind.pdf"
-  else:
-    pdf.set_font("Helvetica", "B", 15)
-    pdf.multi_cell(0, 8, bersihkan_teks(f"LATIHAN KUIS: {data.judul}"), align="L")
-    pdf.ln(5)
-
-    pdf.set_font("Helvetica", "", 11)
-    for idx, item in enumerate(data.kuis):
-      pdf.set_font("Helvetica", "B", 11)
-      pdf.multi_cell(
-          0, 6, bersihkan_teks(f"{idx + 1}. {item.get('pertanyaan', '')}")
-      )
-      pdf.set_font("Helvetica", "", 11)
-      for opsi in item.get("pilihan", []):
-        pdf.multi_cell(0, 6, bersihkan_teks(f"    {opsi}"))
-      pdf.ln(4)
-
+  try:
+    pdf = FPDF()
+    pdf.set_auto_page_break(auto=True, margin=15)
     pdf.add_page()
-    pdf.set_font("Helvetica", "B", 14)
-    pdf.cell(0, 10, "KUNCI JAWABAN & PEMBAHASAN", ln=True)
-    pdf.ln(3)
 
-    for idx, item in enumerate(data.kuis):
-      pdf.set_font("Helvetica", "B", 11)
+    if data.tipe == "ringkasan":
+      pdf.set_font("Helvetica", "B", 15)
       pdf.multi_cell(
-          0,
-          6,
-          bersihkan_teks(
-              f"{idx + 1}. Jawaban: {item.get('jawaban_benar', '')}"
-          ),
+          w=0,
+          h=8,
+          text=bersihkan_teks(f"RINGKASAN MATERI: {data.judul}"),
+          new_x="LMARGIN",
+          new_y="NEXT",
       )
+      pdf.ln(5)
+
       pdf.set_font("Helvetica", "", 11)
+      for poin in data.ringkasan:
+        pdf.multi_cell(
+            w=0,
+            h=6,
+            text=bersihkan_teks(f"- {poin}"),
+            new_x="LMARGIN",
+            new_y="NEXT",
+        )
+        pdf.ln(3)
+      nama_file = "Ringkasan_DocuMind.pdf"
+    else:
+      pdf.set_font("Helvetica", "B", 15)
       pdf.multi_cell(
-          0,
-          6,
-          bersihkan_teks(f"    Pembahasan: {item.get('penjelasan', '')}"),
+          w=0,
+          h=8,
+          text=bersihkan_teks(f"LATIHAN KUIS: {data.judul}"),
+          new_x="LMARGIN",
+          new_y="NEXT",
+      )
+      pdf.ln(5)
+
+      for idx, item in enumerate(data.kuis):
+        pdf.set_font("Helvetica", "B", 11)
+        pdf.multi_cell(
+            w=0,
+            h=6,
+            text=bersihkan_teks(f"{idx + 1}. {item.get('pertanyaan', '')}"),
+            new_x="LMARGIN",
+            new_y="NEXT",
+        )
+        pdf.set_font("Helvetica", "", 11)
+        for opsi in item.get("pilihan", []):
+          pdf.multi_cell(
+              w=0,
+              h=6,
+              text=bersihkan_teks(f"    {opsi}"),
+              new_x="LMARGIN",
+              new_y="NEXT",
+          )
+        pdf.ln(4)
+
+      pdf.add_page()
+      pdf.set_font("Helvetica", "B", 14)
+      pdf.multi_cell(
+          w=0,
+          h=8,
+          text="KUNCI JAWABAN & PEMBAHASAN",
+          new_x="LMARGIN",
+          new_y="NEXT",
       )
       pdf.ln(4)
-    nama_file = "Kuis_DocuMind.pdf"
 
-  buffer = io.BytesIO(bytes(pdf.output()))
-  return StreamingResponse(
-      buffer,
-      media_type="application/pdf",
-      headers={"Content-Disposition": f"attachment; filename={nama_file}"},
-  )
+      for idx, item in enumerate(data.kuis):
+        pdf.set_font("Helvetica", "B", 11)
+        pdf.multi_cell(
+            w=0,
+            h=6,
+            text=bersihkan_teks(
+                f"{idx + 1}. Jawaban: {item.get('jawaban_benar', '')}"
+            ),
+            new_x="LMARGIN",
+            new_y="NEXT",
+        )
+        pdf.set_font("Helvetica", "", 11)
+        pdf.multi_cell(
+            w=0,
+            h=6,
+            text=bersihkan_teks(
+                f"    Pembahasan: {item.get('penjelasan', '')}"
+            ),
+            new_x="LMARGIN",
+            new_y="NEXT",
+        )
+        pdf.ln(4)
+      nama_file = "Kuis_DocuMind.pdf"
+
+    pdf_bytes = bytes(pdf.output())
+    return StreamingResponse(
+        io.BytesIO(pdf_bytes),
+        media_type="application/pdf",
+        headers={"Content-Disposition": f"attachment; filename={nama_file}"},
+    )
+  except Exception as e:
+    raise HTTPException(status_code=500, detail=f"Gagal merender PDF: {str(e)}")
