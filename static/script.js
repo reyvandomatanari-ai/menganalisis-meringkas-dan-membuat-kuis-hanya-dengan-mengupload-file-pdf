@@ -132,78 +132,47 @@ function bukaTab(event, namaTab) {
     document.getElementById('tab-' + namaTab).classList.add('active');
 }
 
-function tulisTeksKePDF(doc, teks, x, y, maxWidth, lineHeight) {
-    const baris = doc.splitTextToSize(teks, maxWidth);
-    baris.forEach(line => {
-        if (y > 280) {
-            doc.addPage();
-            y = 20;
-        }
-        doc.text(line, x, y);
-        y += lineHeight;
-    });
-    return y;
+async function prosesUnduhPDF(tipe, namaFile, btnId) {
+    if (!currentData) return;
+    const btn = document.getElementById(btnId);
+    const teksAsli = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '⏳ Menyiapkan PDF...';
+
+    try {
+        const res = await fetch('/api/download-pdf', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                tipe: tipe,
+                judul: currentData.judul_dokumen || 'Dokumen',
+                ringkasan: currentData.ringkasan || [],
+                kuis: currentData.kuis || []
+            })
+        });
+        if (!res.ok) throw new Error('Gagal membuat file PDF dari server');
+        
+        const blob = await res.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = namaFile;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.URL.revokeObjectURL(url);
+    } catch (err) {
+        alert('Error unduh PDF: ' + err.message);
+    } finally {
+        btn.disabled = false;
+        btn.textContent = teksAsli;
+    }
 }
 
 function downloadRingkasanPDF() {
-    if (!currentData) return;
-    const { jsPDF } = window.jspdf;
-    const doc = new jsPDF();
-    
-    let y = 20;
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(16);
-    y = tulisTeksKePDF(doc, "RINGKASAN MATERI: " + (currentData.judul_dokumen || "Dokumen"), 15, y, 180, 8);
-    y += 5;
-
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(11);
-    currentData.ringkasan.forEach((poin) => {
-        y = tulisTeksKePDF(doc, "- " + poin, 15, y, 180, 6);
-        y += 3;
-    });
-
-    doc.save("Ringkasan_DocuMind.pdf");
+    prosesUnduhPDF('ringkasan', 'Ringkasan_DocuMind.pdf', 'btn-dl-ringkasan');
 }
 
 function downloadKuisPDF() {
-    if (!currentData) return;
-    const { jsPDF } = window.jspdf;
-    const doc = new jsPDF();
-    
-    let y = 20;
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(16);
-    y = tulisTeksKePDF(doc, "LATIHAN KUIS: " + (currentData.judul_dokumen || "Dokumen"), 15, y, 180, 8);
-    y += 5;
-
-    doc.setFontSize(11);
-    currentData.kuis.forEach((item, index) => {
-        doc.setFont("helvetica", "bold");
-        y = tulisTeksKePDF(doc, `${index + 1}. ${item.pertanyaan}`, 15, y, 180, 6);
-        
-        doc.setFont("helvetica", "normal");
-        item.pilihan.forEach(opsi => {
-            y = tulisTeksKePDF(doc, `   ${opsi}`, 18, y, 175, 6);
-        });
-        y += 4;
-    });
-
-    doc.addPage();
-    y = 20;
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(14);
-    doc.text("KUNCI JAWABAN & PEMBAHASAN", 15, y);
-    y += 10;
-
-    doc.setFontSize(11);
-    currentData.kuis.forEach((item, index) => {
-        doc.setFont("helvetica", "bold");
-        y = tulisTeksKePDF(doc, `${index + 1}. Jawaban: ${item.jawaban_benar}`, 15, y, 180, 6);
-        doc.setFont("helvetica", "normal");
-        y = tulisTeksKePDF(doc, `   Pembahasan: ${item.penjelasan}`, 15, y, 180, 6);
-        y += 4;
-    });
-
-    doc.save("Kuis_DocuMind.pdf");
+    prosesUnduhPDF('kuis', 'Kuis_DocuMind.pdf', 'btn-dl-kuis');
 }
