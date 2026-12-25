@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DocuMind AI — Analisis PDF & Kuis Pintar</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>DocuMind <span>AI</span></h1>
+            <p>Unggah dokumen PDF materi kuliah atau jurnal. AI akan merangkum dan menyusun kuis evaluasi secara instan.</p>
+        </header>
+
+        <section class="upload-card">
+            <div class="drop-zone" id="drop-zone">
+                <p id="file-label">📄 Klik atau tarik file PDF ke sini</p>
+                <input type="file" id="pdf-input" accept=".pdf" hidden>
+            </div>
+
+            <div class="controls">
+                <label for="jumlah-soal">Jumlah Soal Kuis:</label>
+                <select id="jumlah-soal">
+                    <option value="3">3 Soal</option>
+                    <option value="5" selected>5 Soal</option>
+                    <option value="10">10 Soal</option>
+                </select>
+                <button id="btn-proses" disabled>🚀 Analisis & Buat Kuis</button>
+            </div>
+        </section>
+
+        <div id="loading" class="loading hidden">
+            <div class="spinner"></div>
+            <p>AI sedang membaca dan menyusun materi...</p>
+        </div>
+
+        <main id="hasil-section" class="hidden">
+            <h2 id="doc-title">Hasil Analisis</h2>
+            
+            <div class="tabs">
+                <button class="tab-btn active" onclick="bukaTab(event, 'ringkasan')">📌 Ringkasan Materi</button>
+                <button class="tab-btn" onclick="bukaTab(event, 'kuis')">📝 Kuis Interaktif</button>
+            </div>
+
+            <div id="tab-ringkasan" class="tab-content active">
+                <ul id="list-ringkasan"></ul>
+            </div>
+
+            <div id="tab-kuis" class="tab-content">
+                <div id="skor-box" class="skor-box">Skor Sementara: <span id="skor-nilai">0</span> / <span id="skor-total">0</span></div>
+                <div id="container-kuis"></div>
+            </div>
+        </main>
+    </div>
+
+    <script src="/static/script.js"></script>
+</body>
+</html>
