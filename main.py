@@ -16,7 +16,7 @@ load_dotenv()
 app = FastAPI()
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
-api_key = os.getenv("GEMINIIAPIKEY") or os.getenv("GEMINI_API_KEY")
+api_key = os.getenv("GEMINIAPIKEY") or os.getenv("GEMINI_API_KEY")
 client = genai.Client(api_key=api_key) if api_key else None
 
 
