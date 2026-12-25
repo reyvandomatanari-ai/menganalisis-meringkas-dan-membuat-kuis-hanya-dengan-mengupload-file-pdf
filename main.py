@@ -14,7 +14,7 @@ app = FastAPI()
 
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
-api_key = os.getenv("GEMINI_API_KEY")
+api_key = os.getenv("GEMINIAPIKEY")
 client = genai.Client(api_key=api_key) if api_key else None
 
 @app.get("/")
