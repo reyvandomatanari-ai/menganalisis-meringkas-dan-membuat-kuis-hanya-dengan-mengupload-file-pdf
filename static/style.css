@@ -72,7 +72,8 @@ main h2 { margin-bottom: 1.5rem; color: var(--primary); }
     background: var(--success); color: white; font-weight: 600; cursor: pointer;
     transition: 0.2s; padding: 0.65rem 1.15rem; border-radius: 8px; border: none; font-size: 0.95rem;
 }
-.btn-download:hover { filter: brightness(0.9); }
+.btn-download:hover:not(:disabled) { filter: brightness(0.9); }
+.btn-download:disabled { opacity: 0.6; cursor: wait; }
 
 .skor-box { background: var(--bg); padding: 1rem; border-radius: 8px; margin-bottom: 1.5rem; font-weight: bold; text-align: right; border: 1px solid var(--border); }
 .soal-item { background: var(--bg); padding: 1.5rem; border-radius: 12px; margin-bottom: 1.25rem; border: 1px solid var(--border); }
