@@ -4,11 +4,10 @@ const fileLabel = document.getElementById('file-label');
 const btnProses = document.getElementById('btn-proses');
 let selectedFile = null;
 let skor = 0;
+let currentData = null;
 
-// Klik untuk memilih file
 dropZone.addEventListener('click', () => pdfInput.click());
 
-// Fitur Drag & Drop file PDF
 dropZone.addEventListener('dragover', (e) => {
     e.preventDefault();
     dropZone.classList.add('dragover');
@@ -58,6 +57,7 @@ btnProses.addEventListener('click', async () => {
 
         if (!res.ok) throw new Error(data.detail || 'Gagal memproses PDF');
 
+        currentData = data;
         tampilkanHasil(data);
     } catch (err) {
         alert('Error: ' + err.message);
@@ -70,7 +70,6 @@ btnProses.addEventListener('click', async () => {
 function tampilkanHasil(data) {
     document.getElementById('doc-title').textContent = data.judul_dokumen || 'Hasil Analisis';
     
-    // Render Ringkasan
     const listRingkasan = document.getElementById('list-ringkasan');
     listRingkasan.innerHTML = '';
     data.ringkasan.forEach(poin => {
@@ -79,7 +78,6 @@ function tampilkanHasil(data) {
         listRingkasan.appendChild(li);
     });
 
-    // Render Kuis
     skor = 0;
     document.getElementById('skor-nilai').textContent = skor;
     document.getElementById('skor-total').textContent = data.kuis.length;
@@ -132,4 +130,80 @@ function bukaTab(event, namaTab) {
     
     event.currentTarget.classList.add('active');
     document.getElementById('tab-' + namaTab).classList.add('active');
+}
+
+function tulisTeksKePDF(doc, teks, x, y, maxWidth, lineHeight) {
+    const baris = doc.splitTextToSize(teks, maxWidth);
+    baris.forEach(line => {
+        if (y > 280) {
+            doc.addPage();
+            y = 20;
+        }
+        doc.text(line, x, y);
+        y += lineHeight;
+    });
+    return y;
+}
+
+function downloadRingkasanPDF() {
+    if (!currentData) return;
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+    
+    let y = 20;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(16);
+    y = tulisTeksKePDF(doc, "RINGKASAN MATERI: " + (currentData.judul_dokumen || "Dokumen"), 15, y, 180, 8);
+    y += 5;
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(11);
+    currentData.ringkasan.forEach((poin) => {
+        y = tulisTeksKePDF(doc, "- " + poin, 15, y, 180, 6);
+        y += 3;
+    });
+
+    doc.save("Ringkasan_DocuMind.pdf");
+}
+
+function downloadKuisPDF() {
+    if (!currentData) return;
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+    
+    let y = 20;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(16);
+    y = tulisTeksKePDF(doc, "LATIHAN KUIS: " + (currentData.judul_dokumen || "Dokumen"), 15, y, 180, 8);
+    y += 5;
+
+    doc.setFontSize(11);
+    currentData.kuis.forEach((item, index) => {
+        doc.setFont("helvetica", "bold");
+        y = tulisTeksKePDF(doc, `${index + 1}. ${item.pertanyaan}`, 15, y, 180, 6);
+        
+        doc.setFont("helvetica", "normal");
+        item.pilihan.forEach(opsi => {
+            y = tulisTeksKePDF(doc, `   ${opsi}`, 18, y, 175, 6);
+        });
+        y += 4;
+    });
+
+    doc.addPage();
+    y = 20;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(14);
+    doc.text("KUNCI JAWABAN & PEMBAHASAN", 15, y);
+    y += 10;
+
+    doc.setFontSize(11);
+    currentData.kuis.forEach((item, index) => {
+        doc.setFont("helvetica", "bold");
+        y = tulisTeksKePDF(doc, `${index + 1}. Jawaban: ${item.jawaban_benar}`, 15, y, 180, 6);
+        doc.setFont("helvetica", "normal");
+        y = tulisTeksKePDF(doc, `   Pembahasan: ${item.penjelasan}`, 15, y, 180, 6);
+        y += 4;
+    });
+
+    doc.save("Kuis_DocuMind.pdf");
 }
