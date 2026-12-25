@@ -44,16 +44,23 @@
             </div>
 
             <div id="tab-ringkasan" class="tab-content active">
+                <div class="action-bar">
+                    <button class="btn-download" onclick="downloadRingkasanPDF()">📥 Download Ringkasan (PDF)</button>
+                </div>
                 <ul id="list-ringkasan"></ul>
             </div>
 
             <div id="tab-kuis" class="tab-content">
-                <div id="skor-box" class="skor-box">Skor Sementara: <span id="skor-nilai">0</span> / <span id="skor-total">0</span></div>
+                <div class="action-bar kuis-header">
+                    <button class="btn-download" onclick="downloadKuisPDF()">📥 Download Kuis & Kunci (PDF)</button>
+                    <div id="skor-box" class="skor-box">Skor Sementara: <span id="skor-nilai">0</span> / <span id="skor-total">0</span></div>
+                </div>
                 <div id="container-kuis"></div>
             </div>
         </main>
     </div>
 
+    <script src="https://cloudflare.com"></script>
     <script src="/static/script.js"></script>
 </body>
 </html>
