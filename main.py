@@ -1,6 +1,7 @@
 import io
 import json
 import os
+from docx import Document
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, StreamingResponse
@@ -8,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from fpdf import FPDF
 from google import genai
 from google.genai import types
+from pptx import Presentation
 from pydantic import BaseModel
 from pypdf import PdfReader
 
@@ -23,6 +25,7 @@ api_key = (
 )
 client = genai.Client(api_key=api_key) if api_key else None
 
+MAX_FILE_SIZE = 5 * 1024 * 1024  # Batas maksimal 5 MB
 
 class ExportRequest(BaseModel):
   tipe: str
@@ -30,39 +33,83 @@ class ExportRequest(BaseModel):
   ringkasan: list[str] = []
   kuis: list[dict] = []
 
-
 def bersihkan_teks(teks: str) -> str:
   return str(teks).encode("latin-1", "replace").decode("latin-1")
 
+def ekstrak_teks_dokumen(file_bytes: bytes, nama_file: str) -> str:
+  ext = os.path.splitext(nama_file.lower())[1]
+  buffer = io.BytesIO(file_bytes)
+  teks = ""
+
+  if ext == ".pdf":
+    reader = PdfReader(buffer)
+    for page in reader.pages:
+      teks += (page.extract_text() or "") + "\n"
+
+  elif ext == ".docx":
+    doc = Document(buffer)
+    for para in doc.paragraphs:
+      if para.text.strip():
+        teks += para.text + "\n"
+    for table in doc.tables:
+      for row in table.rows:
+        teks += " | ".join(cell.text.strip() for cell in row.cells) + "\n"
+
+  elif ext == ".pptx":
+    prs = Presentation(buffer)
+    for idx, slide in enumerate(prs.slides, start=1):
+      teks += f"\n--- Slide {idx} ---\n"
+      for shape in slide.shapes:
+        if shape.has_text_frame:
+          teks += shape.text_frame.text + "\n"
+      if slide.has_notes_slide and slide.notes_slide.notes_text_frame:
+        catatan = slide.notes_slide.notes_text_frame.text.strip()
+        if catatan:
+          teks += f"[Catatan Slide: {catatan}]\n"
+
+  elif ext in [".txt", ".md"]:
+    teks = file_bytes.decode("utf-8", errors="replace")
+
+  else:
+    raise HTTPException(
+        status_code=400,
+        detail=(
+            "Format file tidak didukung. Gunakan PDF, DOCX, PPTX, TXT, atau MD."
+        ),
+    )
+
+  return teks
 
 @app.get("/")
 def read_root():
   return FileResponse("static/index.html")
 
-
 @app.post("/api/analyze")
-async def analyze_pdf(file: UploadFile = File(...), jumlah_soal: int = Form(5)):
+async def analyze_document(
+    file: UploadFile = File(...), jumlah_soal: int = Form(5)
+):
   if not client:
     raise HTTPException(
         status_code=500, detail="API Key belum diatur di server."
     )
 
-  if not file.filename.endswith(".pdf"):
-    raise HTTPException(status_code=400, detail="File harus berformat PDF.")
-
   try:
-    reader = PdfReader(file.file)
-    teks_materi = ""
-    for page in reader.pages:
-      teks_materi += (page.extract_text() or "") + "\n"
+    file_bytes = await file.read()
+    if len(file_bytes) > MAX_FILE_SIZE:
+      raise HTTPException(
+          status_code=400, detail="Ukuran file terlalu besar (Maksimal 5 MB)."
+      )
+
+    teks_materi = ekstrak_teks_dokumen(file_bytes, file.filename or "")
 
     if len(teks_materi.strip()) < 50:
       raise HTTPException(
-          status_code=400, detail="Teks dalam PDF terlalu sedikit atau kosong."
+          status_code=400,
+          detail="Teks dalam dokumen terlalu sedikit atau kosong.",
       )
 
     prompt = f"""
-        Kamu adalah asisten akademik cerdas. Berdasarkan teks berikut, buatkan:
+        Kamu adalah asisten akademik cerdas. Berdasarkan teks materi berikut, buatkan:
         1. Ringkasan materi yang komprehensif dalam poin-poin terstruktur.
         2. {jumlah_soal} soal kuis pilihan ganda (A, B, C, D) beserta kunci jawaban dan pembahasannya.
 
@@ -81,7 +128,7 @@ async def analyze_pdf(file: UploadFile = File(...), jumlah_soal: int = Form(5)):
         }}
 
         Teks Materi:
-        {teks_materi[:20000]}
+        {teks_materi[:25000]}
         """
 
     daftar_model = [
@@ -121,7 +168,6 @@ async def analyze_pdf(file: UploadFile = File(...), jumlah_soal: int = Form(5)):
     raise
   except Exception as e:
     raise HTTPException(status_code=500, detail=str(e))
-
 
 @app.post("/api/download-pdf")
 async def download_pdf(data: ExportRequest):
