@@ -6,6 +6,8 @@ let selectedFile = null;
 let skor = 0;
 let currentData = null;
 
+const ekstensiValid = ['.pdf', '.docx', '.pptx', '.txt', '.md'];
+
 dropZone.addEventListener('click', () => pdfInput.click());
 
 dropZone.addEventListener('dragover', (e) => {
@@ -22,12 +24,13 @@ dropZone.addEventListener('drop', (e) => {
     dropZone.classList.remove('dragover');
     if (e.dataTransfer.files.length > 0) {
         const file = e.dataTransfer.files[0];
-        if (file.type === 'application/pdf') {
+        const nama = file.name.toLowerCase();
+        if (ekstensiValid.some(ext => nama.endsWith(ext))) {
             selectedFile = file;
             fileLabel.textContent = `✅ File terpilih: ${selectedFile.name}`;
             btnProses.disabled = false;
         } else {
-            alert('Harap unggah file berformat PDF.');
+            alert('Harap unggah file berformat PDF, DOCX, PPTX, TXT, atau MD.');
         }
     }
 });
@@ -55,7 +58,7 @@ btnProses.addEventListener('click', async () => {
         const res = await fetch('/api/analyze', { method: 'POST', body: formData });
         const data = await res.json();
 
-        if (!res.ok) throw new Error(data.detail || 'Gagal memproses PDF');
+        if (!res.ok) throw new Error(data.detail || 'Gagal memproses dokumen');
 
         currentData = data;
         tampilkanHasil(data);
